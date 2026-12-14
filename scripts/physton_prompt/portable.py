@@ -16,9 +16,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2] / 'storage'
 SAFE_JSON = re.compile(r'^[a-zA-Z0-9_.-]+\.json$')
 MAX_FILES = 512
-MAX_ZIP_BYTES = 24 * 1024 * 1024
-MAX_TOTAL_BYTES = 64 * 1024 * 1024
-MAX_FILE_BYTES = 12 * 1024 * 1024
+MAX_ZIP_BYTES = 512 * 1024 * 1024
+MAX_TOTAL_BYTES = 1024 * 1024 * 1024
+MAX_FILE_BYTES = 512 * 1024 * 1024
 
 
 def _name_ok(name):
@@ -42,14 +42,11 @@ def create_backup():
     backup_dir = root / 'backups'
     backup_dir.mkdir(parents=True, exist_ok=True)
     result = backup_dir / f'Prompt-AIO-backup-{timestamp}.zip'
-    total = 0
     try:
         with zipfile.ZipFile(result, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
             for source in sources:
+                # Local backups follow the size of the user's actual history.
                 raw = source.read_bytes()
-                total += len(raw)
-                if len(raw) > MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
-                    raise ValueError('Объём данных превышает лимит резервного копирования.')
                 json.loads(raw.decode('utf-8-sig'))
                 archive.writestr(source.name, raw)
     except Exception:
@@ -62,7 +59,7 @@ def _read_archive(blob):
     if not isinstance(blob, (bytes, bytearray)) or not blob:
         raise ValueError('Сначала выбери ZIP-файл с резервной копией.')
     if len(blob) > MAX_ZIP_BYTES:
-        raise ValueError('ZIP слишком большой (максимум 24 МБ).')
+        raise ValueError('ZIP слишком большой (максимум 512 МБ). Распакуй его в папку и используй импорт из папки.')
     files = {}
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as archive:
@@ -84,7 +81,7 @@ def _read_archive(blob):
                     raise ValueError(f'Повторяется JSON-файл: {name}')
                 total += entry.file_size
                 if entry.file_size > MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
-                    raise ValueError('Объём распакованных данных превышает безопасный лимит.')
+                    raise ValueError('ZIP превышает безопасный лимит: 512 МБ на JSON или 1 ГБ суммарно. Распакуй ZIP и используй импорт из папки.')
                 raw = archive.read(entry)
                 if len(raw) > MAX_FILE_BYTES:
                     raise ValueError(f'Слишком большой JSON-файл: {name}')
@@ -98,17 +95,22 @@ def _read_archive(blob):
 
 
 def _read_folder(folder):
-    source = Path(str(folder).strip().strip('"')).expanduser()
+    value = str(folder or '').strip().strip('"').strip()
+    if not value:
+        raise ValueError('Сначала выбери папку с данными Prompt All-in-One.')
+    source = Path(value).expanduser()
     if not source.is_dir():
         raise ValueError('Указанная папка не найдена.')
+    current = ROOT.resolve()
+    if source.resolve() == current:
+        raise ValueError('Это текущая папка storage. Для импорта выбери другую.')
+    # Keep support for selecting an old extension's root directory.
+    # Otherwise accept the selected folder, regardless of its name.
     if (source / 'storage').is_dir():
         source = source / 'storage'
-    if source.name.lower() != 'storage':
-        raise ValueError('Укажи папку storage или корень старого расширения с папкой storage.')
-    if source.resolve() == _ensure_storage().resolve():
+    if source.resolve() == current:
         raise ValueError('Это текущая папка storage. Для импорта выбери другую.')
     files = {}
-    total = 0
     for path in sorted(source.iterdir()):
         if not path.is_file() or not path.name.lower().endswith('.json'):
             continue
@@ -116,10 +118,8 @@ def _read_folder(folder):
             raise ValueError(f'Недопустимое имя JSON: {path.name}')
         if len(files) >= MAX_FILES:
             raise ValueError('Слишком много файлов для импорта.')
+        # A local folder is explicitly selected by the user; no ZIP size cap.
         raw = path.read_bytes()
-        total += len(raw)
-        if len(raw) > MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
-            raise ValueError('Слишком большой объём JSON-данных.')
         json.loads(raw.decode('utf-8-sig'))
         files[path.name] = raw
     if not files:
@@ -249,8 +249,6 @@ def _merge_import(files):
 
         if new_in_group:
             output = json.dumps(combined, ensure_ascii=True, indent=4).encode('utf-8')
-            if len(output) > MAX_FILE_BYTES:
-                raise ValueError(f'Объединённый файл {name} слишком большой для безопасного сохранения.')
             staged[name] = output
             imported_groups += 1
             total_added += new_in_group
