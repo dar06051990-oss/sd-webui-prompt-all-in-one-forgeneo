@@ -128,7 +128,7 @@ def _read_folder(folder):
 
 
 def _write_import(files):
-    """Transfer all source JSON, preserving an automatic backup of current data.
+    """Transfer all source JSON without creating automatic backups.
 
     Import is one unambiguous operation: matching files are replaced, missing
     files are added. Unrelated files in the destination are not deleted.
@@ -156,17 +156,6 @@ def _write_import(files):
         return (f'Данные уже совпадают с источником: {unchanged} JSON-файлов. '
                 f'Перенос не требуется.')
 
-    # A pre-import snapshot of every existing JSON is the user's rollback
-    # point, including their history and favorites. Never write anything if
-    # backup creation fails. No snapshot is necessary for a brand-new storage
-    # directory with no existing JSON at all.
-    current_json = any(p.is_file() and _name_ok(p.name) for p in root.iterdir())
-    if current_json:
-        backup_path, _ = create_backup()
-        backup_note = f' Резервная копия: {backup_path}.'
-    else:
-        backup_note = ' Папка была пустой, резервная копия не требовалась.'
-
     for name, raw in changed.items():
         target = root / name
         fd, tmpname = tempfile.mkstemp(prefix='.prompt-aio-', suffix='.tmp', dir=str(root))
@@ -180,7 +169,7 @@ def _write_import(files):
 
     return (f'Перенос завершён: новых файлов {new_files}, '
             f'заменено {replaced}, уже совпадали {unchanged}.'
-            f'{backup_note} Полностью перезапусти Forge Neo для обновления истории.')
+            f' Полностью перезапусти Forge Neo для обновления истории.')
 
 
 # In this mode, history and favorites are *added*, not replaced. All other
@@ -208,7 +197,7 @@ def _merge_import(files):
     """Append unique history/favorite records from ZIP or folder.
 
     The current settings are unchanged; current history items retain their
-    order. All target files are validated BEFORE creating a backup or writing.
+    order. All target files are validated BEFORE writing.
     No arbitrary truncation is applied to merged lists.
     """
     root = _ensure_storage()
@@ -257,14 +246,6 @@ def _merge_import(files):
         return (f'Новых записей нет. Совпадений по ID или содержимому: {total_duplicates}. '
                 'Настройки и существующие данные не изменены.')
 
-    # Snapshot the entire current storage so the merge can be rolled back.
-    # If backup fails (e.g., corrupt JSON), absolutely nothing is imported.
-    if any(p.is_file() and _name_ok(p.name) for p in root.iterdir()):
-        backup_path, _ = create_backup()
-        backup_note = f' Резервная копия: {backup_path}.'
-    else:
-        backup_note = ' Текущая папка была пустой.'
-
     for name, raw in staged.items():
         fd, tmpname = tempfile.mkstemp(prefix='.prompt-aio-', suffix='.tmp', dir=str(root))
         try:
@@ -277,7 +258,7 @@ def _merge_import(files):
 
     return (f'Объединено: новых записей {total_added}, дубликатов пропущено {total_duplicates}, '
             f'обновлено файлов истории/избранного {imported_groups}. '
-            f'Настройки не изменены.{backup_note} Перезапусти Forge Neo.')
+            f'Настройки не изменены. Перезапусти Forge Neo.')
 
 
 def import_backup(blob, *, merge=False):
