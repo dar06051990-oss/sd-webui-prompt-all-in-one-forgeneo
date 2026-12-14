@@ -51,13 +51,14 @@ class Tests(unittest.TestCase):
         portable.import_folder(self.source, merge=True)
         self.assertEqual(json.loads((portable.ROOT / "settings.json").read_text()), {"current": True})
         self.assertEqual(len(json.loads((portable.ROOT / "history.txt2img.json").read_text())), 2)
-        self.assertTrue(list((portable.ROOT / "backups").glob("*.zip")))
+        self.assertFalse((portable.ROOT / "backups").exists())
 
     def test_local_import_and_backup_ignore_zip_caps(self):
         self.write(portable.ROOT, "settings.json", {"big": "x"*4096})
         self.write(self.source, "settings.json", {"big": "y"*4096})
         with patch.object(portable, "MAX_FILE_BYTES", 8), patch.object(portable, "MAX_TOTAL_BYTES", 8):
             portable.import_folder(self.source)
+            self.assertFalse((portable.ROOT / "backups").exists())
             archive, _ = portable.create_backup()
             self.assertTrue(Path(archive).is_file())
             with self.assertRaises(ValueError):
