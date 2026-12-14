@@ -1,3 +1,7 @@
+## Forge Neo release v1.1.12 (2026-12-14)
+
+- Full import and history/favorites merge no longer create automatic backups. Use the existing Create ZIP button only when you want a backup. Matching data is replaced only in full import mode; merge still preserves current settings and removes duplicate incoming records.
+
 ## Forge Neo release v1.1.11 (2026-12-14)
 
 - Support legacy and JSON preset APIs: filter Prompt AIO LoRAs by architecture, including custom preset names.
@@ -11,7 +15,7 @@
 
 - Consolidates Prompt AIO controls into **Settings → Prompt All-in-One**; removes the separate **Prompt AIO Import** tab.
 - Backup and restore ZIP files, or import from any old Forge install's **storage** folder; no old extension installation is needed.
-- **Transfer all** replaces source-matching JSON with an automatic backup. **Add history and favorites** merges records without duplicate IDs, leaving current settings intact.
+- **Transfer all** replaces source-matching JSON (automatic backup removed in v1.1.12). **Add history and favorites** merges records without duplicate IDs, leaving current settings intact.
 - History maximum per type: 100 / 200 / 500 / 1000 / 5000 / unlimited; favorites are unrestricted.
 - Modern Windows folder picker; compact transfer controls.
 - Responsive prompt tags: fixes text and translation overlap and disappearing delete controls on long prompts or browser zoom.
