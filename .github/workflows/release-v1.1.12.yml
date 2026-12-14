@@ -1,0 +1,44 @@
+name: Publish Prompt All-in-One Forge Neo v1.1.12
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v1.1.12.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-v1.1.12
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_COMMIT: 45bddee25bfacf793066cae35ae6aa5632d68998
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 45bddee25bfacf793066cae35ae6aa5632d68998
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate merged source
+        run: |
+          python -m py_compile scripts/physton_prompt/get_extra_networks.py scripts/physton_prompt/portable.py scripts/storage_import_ui.py
+          python tests/forgeneo_v1111_smoke.py
+          test "$(git ls-files storage/)" = 'storage/.gitignore'
+      - name: Package clean source
+        run: |
+          git archive --format=zip --prefix=sd-webui-prompt-all-in-one-forgeneo/ "$RELEASE_COMMIT" > Prompt-All-in-One-ForgeNeo-v1.1.12.zip
+          sha256sum Prompt-All-in-One-ForgeNeo-v1.1.12.zip > SHA256SUMS.txt
+      - name: Publish and verify
+        run: |
+          if gh release view v1.1.12-forgeneo --json url; then
+            echo 'Release already exists; no assets or metadata overwritten.'
+          else
+            gh release create v1.1.12-forgeneo Prompt-All-in-One-ForgeNeo-v1.1.12.zip SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'Prompt All-in-One for Forge Neo v1.1.12' --notes-file FORGENEO-RELEASE-v1.1.12.md
+          fi
+          gh release view v1.1.12-forgeneo --json url,tagName,assets
