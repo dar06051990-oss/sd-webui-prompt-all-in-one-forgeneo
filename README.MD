@@ -1,3 +1,12 @@
+## Forge Neo release v1.1.11 (2026-12-14)
+
+- Support legacy and JSON preset APIs: filter Prompt AIO LoRAs by architecture, including custom preset names.
+- Read LoRA metadata as dictionaries or JSON strings; isolate errors on individual Extra Networks pages.
+- Import settings, history and favorites from a folder with any name; selecting an old extension root containing storage still works.
+- Remove previous JSON size caps for local folder import, merge and backup. Uploaded ZIPs retain safety limits: 512 MiB per archive and per JSON, 1 GiB total uncompressed. Larger archives can be extracted and imported as folders.
+- Native numeric history limit selector: 100, 200, 500, 1000, 5000 or 0 (unlimited). Normalize previously saved numeric strings without truncating existing history when the setting changes.
+- Preserve both transfer modes, backups, the prompt editor, translation and dependencies. User storage is not included in the update.
+
 ## Forge Neo release v1.1.10 (2026-11-16)
 
 - Consolidates Prompt AIO controls into **Settings → Prompt All-in-One**; removes the separate **Prompt AIO Import** tab.
