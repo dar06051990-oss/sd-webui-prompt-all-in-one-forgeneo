@@ -130,7 +130,7 @@ public static class PromptAioModernFolderPicker
             uint options;
             dialog.GetOptions(out options);
             dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-            dialog.SetTitle("Выберите папку storage старой установки Forge");
+            dialog.SetTitle("Выберите папку с данными Prompt All-in-One");
             dialog.SetOkButtonLabel("Выбрать папку");
 
             int hr = dialog.Show(IntPtr.Zero);
@@ -215,6 +215,7 @@ def create_data_panel(*args, **kwargs):
         '### Перенос данных\n'
         'Резервная копия настроек, истории и избранного. '
         'Старое расширение устанавливать не нужно. '
+        'Выбери папку с JSON-данными: её название не имеет значения. '
         '«Перенести всё» заменяет совпадающие JSON, включая настройки. '
         '«Добавить историю и избранное» объединяет записи без дубликатов и не меняет настройки. '
         'Перед изменением создаётся резервная копия. '
@@ -246,11 +247,11 @@ def create_data_panel(*args, **kwargs):
             'Добавить историю и избранное', size='sm', scale=0, min_width=230,
         )
 
-    gr.Markdown('**Импорт из папки storage**')
+    gr.Markdown('**Импорт из папки**')
     with gr.Row():
         old_storage = gr.Textbox(
             label='Путь к старой папке', show_label=False,
-            placeholder=r'D:\Forge_old\extensions\sd-webui-prompt-all-in-one\storage',
+            placeholder=r'D:\Backups\Prompt-AIO',
             lines=1, scale=6, min_width=250,
             container=False,
         )
@@ -307,21 +308,30 @@ def create_data_panel(*args, **kwargs):
 
 
 def register_settings():
+    # Use the same native numeric Radio contract as Forge's resolution step.
+    # Normalize values saved as strings by earlier UI versions before the
+    # Settings component is constructed. Keep the existing integer setting.
+    choices = (100, 200, 500, 1000, 5000, 0)
+    key = 'prompt_aio_history_limit'
+    data = shared.opts.data
+    saved = data.get(key)
+    if isinstance(saved, str):
+        try:
+            number = int(saved)
+        except ValueError:
+            pass
+        else:
+            if number in choices:
+                data[key] = number
     shared.opts.add_option(
-        'prompt_aio_history_limit',
+        key,
         shared.OptionInfo(
             100,
-            'Максимум записей истории на каждый тип',
-            gr.Dropdown,
+            'Максимум записей истории на каждый тип (0 — без ограничения)',
+            gr.Radio,
             {
-                'choices': [
-                    ('100 записей', 100),
-                    ('200 записей', 200),
-                    ('500 записей', 500),
-                    ('1000 записей', 1000),
-                    ('5000 записей', 5000),
-                    ('Без ограничения', 0),
-                ],
+                'choices': choices,
+                'interactive': True,
             },
             section=('prompt_aio_settings', 'Prompt All-in-One'),
             category_id='ui',
