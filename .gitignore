@@ -5,3 +5,7 @@
 /src/package-lock.json
 /styles/extensions/demo
 __pycache__
+
+# Local Prompt AIO data and patch backups
+/storage/
+/prompt_aio_*_backup_*/
