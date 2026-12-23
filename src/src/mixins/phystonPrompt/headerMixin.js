@@ -324,33 +324,29 @@ export default {
                         }
                         if (index !== -1) indexes.push(index)
                     })
-                    this.autoTranslateByIndexes(indexes)
+                    this.translateNewKeywords(indexes)
                 }
             } else {
                 // 不是上下键，也不是回车
                 this.removeAutocompleteResultsSelected()
             }
         },
-        autoTranslateByIndexes(indexes) {
-            this.updatePrompt() // 先更新再翻译
-            if (this.autoTranslateToEnglish || this.autoTranslateToLocal) {
-                this.$nextTick(() => {
-                    let useNetwork = !(this.tagCompleteFile && this.onlyCsvOnAuto)
-                    if (this.autoTranslateToEnglish) {
-                        // 如果开启了自动翻译到英语，那么就自动翻译
-                        this.translates(indexes, false, useNetwork).finally(() => {
-                            this.updateTags()
-                        })
-                    } else if (this.autoTranslateToLocal) {
-                        // 如果开启了自动翻译到本地语言，那么就自动翻译
-                        this.translates(indexes, true, useNetwork).finally(() => {
-                            this.updateTags()
-                        })
-                    }
-                })
-            } else {
-                this.updateTags()
-            }
+        translateNewKeywords(indexes) {
+            this.updatePrompt()
+            const ids = new Set(indexes.map(index => this.tags[index]?.id).filter(Boolean))
+            this.$nextTick(() => {
+                const pending = this.tags.flatMap((tag, index) =>
+                    ids.has(tag.id) && (!tag.type || tag.type === 'text') &&
+                    !tag.isLora && !tag.isLyco && !tag.isEmbedding &&
+                    common.canTranslate(tag.value) &&
+                    common.isEnglishByLangCode(tag.value, this.languageCode) !== 1 ? [index] : [])
+                if (!pending.length) {
+                    this.updateTags()
+                    return
+                }
+                const useNetwork = !(this.tagCompleteFile && this.onlyCsvOnAuto)
+                this.translates(pending, false, useNetwork).catch(() => {}).finally(() => this.updateTags())
+            })
         },
         onAppendTagKeyUp(e) {
             if (this.$refs.promptTagAppend.value === '' || this.$refs.promptTagAppend.value.trim() === '') {

@@ -55,14 +55,14 @@ export default {
                 if (!this.$refs['promptTagValue-' + tag.id][0]) return false
                 clearInterval(interval)
                 let $tag = this.$refs['promptTagValue-' + tag.id][0]
-                let height = $tag.offsetHeight
-                $tag.parentNode.style.height = height + 'px'
-                if (this.$refs['promptTagEdit-' + tag.id]) {
-                    this.$refs['promptTagEdit-' + tag.id][0].style.height = height + 'px'
-                }
-                if (this.$refs['promptTagDelete-' + tag.id]) {
-                    this.$refs['promptTagDelete-' + tag.id][0].style.height = height + 'px'
-                }
+                // Let CSS size the card and the delete button after wrapping or resizing.
+                // Keep only the editor's initial height, and only from a visible tag.
+                const height = $tag.offsetHeight
+                $tag.parentNode.style.removeProperty('height')
+                const deleteButton = this.$refs['promptTagDelete-' + tag.id]?.[0]
+                deleteButton?.style.removeProperty('height')
+                const editor = this.$refs['promptTagEdit-' + tag.id]?.[0]
+                if (editor && height > 0) editor.style.height = height + 'px'
             }, 50)
         },
         _getTagType(tag) {
@@ -248,7 +248,7 @@ export default {
                 }
             }
             if (indexes.length) {
-                this.autoTranslateByIndexes(indexes)
+                this.updateTags()
             }
         },
         onTagMouseEnter(id) {
@@ -588,3 +588,4 @@ export default {
         },
     }
 }
+

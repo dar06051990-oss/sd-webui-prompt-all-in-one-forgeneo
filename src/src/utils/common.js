@@ -194,15 +194,12 @@ export default {
     isEnglishByLangCode(text, languageCode) {
         if (!this.canOneTranslate(languageCode)) return -1 // 无法检测是否英文
 
-        const length = text.length
-        // 通过ascii码判断
-        for (let i = 0; i < length; i++) {
-            if (text.charCodeAt(i) > 127) {
-                // 不是英文
-                return 0
-            }
+        // Punctuation, dashes, numbers and emoji are not language identifiers.
+        const letters = text.normalize('NFKC').match(/\p{L}/gu) || []
+        if (languageCode === 'vi_VN') {
+            return letters.some(letter => /[^a-zA-Z]/.test(letter)) ? 0 : 1
         }
-        return 1
+        return letters.every(letter => /\p{Script=Latin}/u.test(letter)) ? 1 : 0
     },
 
     /**
@@ -304,6 +301,19 @@ export default {
      * @param tag {string}
      * @returns {number}
      */
+    isVideoPreview(value) {
+        if (typeof value !== 'string' || !value) return false
+        try {
+            const url = new URL(value, 'http://localhost/')
+            // Forge Neo uses /sd_extra_networks/thumb?filename=...mp4&mtime=...
+            const filename = url.searchParams.get('filename') || url.searchParams.get('file')
+            const path = filename || decodeURIComponent(url.pathname)
+            return /\.(mp4|webm)$/i.test(path)
+        } catch {
+            return false
+        }
+    },
+
     getTagWeightNum(tag) {
         const match = tag.match(this.weightNumRegex)
         let weightNum = match ? parseFloat(match[2]) : 1

@@ -1,6 +1,17 @@
 from scripts.physton_prompt.storage import Storage
 import uuid
 import time
+from functools import wraps
+from copy import deepcopy
+from scripts.physton_prompt.generation_history import _lock
+
+
+def synchronized(method):
+    @wraps(method)
+    def wrapped(*args, **kwargs):
+        with _lock:
+            return method(*args, **kwargs)
+    return wrapped
 
 
 class History:
@@ -18,7 +29,10 @@ class History:
     }
     max = 100
 
+    @synchronized
     def __init__(self):
+        self.histories = {key: [] for key in self.histories}
+        self.favorites = {key: [] for key in self.favorites}
         for type in self.histories:
             self.histories[type] = Storage.get('history.' + type)
             if self.histories[type] is None:
@@ -37,20 +51,23 @@ class History:
     def __save_favorites(self, type):
         Storage.set('favorite.' + type, self.favorites[type])
 
+    @synchronized
     def get_histories(self, type):
         histories = self.histories[type]
         for history in histories:
             history['is_favorite'] = self.is_favorite(type, history['id'])
-        return histories
+        return deepcopy(histories)
 
+    @synchronized
     def is_favorite(self, type, id):
         for favorite in self.favorites[type]:
             if favorite['id'] == id:
                 return True
         return False
 
+    @synchronized
     def get_favorites(self, type):
-        return self.favorites[type]
+        return deepcopy(self.favorites[type])
 
     @staticmethod
     def _history_limit():
@@ -62,6 +79,7 @@ class History:
         except (AttributeError, TypeError, ValueError):
             return History.max
 
+    @synchronized
     def push_history(self, type, tags, prompt, name=''):
         limit = self._history_limit()
         # Imported history may already exceed the selected limit. Remove at
@@ -79,6 +97,7 @@ class History:
         self.__save_histories(type)
         return item
 
+    @synchronized
     def push_favorite(self, type, tags, prompt, name=''):
         item = {
             'id': str(uuid.uuid1()),
@@ -91,6 +110,43 @@ class History:
         self.__save_favorites(type)
         return item
 
+    @synchronized
+    def save_prompt_favorite(self, type, tags, prompt):
+        """Mark a favorite as explicitly saved, without a duplicate or history write."""
+        favorites = self.favorites[type]
+        for index, favorite in enumerate(favorites):
+            if favorite.get('prompt') != prompt:
+                continue
+            if favorite.get('saved_prompt'):
+                return False
+            # History entries and favorites can share the same dictionary.
+            # Copy before adding metadata to keep history untouched.
+            item = deepcopy(favorite)
+            item['saved_prompt'] = True
+            favorites[index] = item
+            try:
+                self.__save_favorites(type)
+            except Exception:
+                favorites[index] = favorite
+                raise
+            return True
+        item = {
+            'id': str(uuid.uuid1()),
+            'time': int(time.time()),
+            'name': '',
+            'tags': deepcopy(tags),
+            'prompt': prompt,
+            'saved_prompt': True,
+        }
+        favorites.append(item)
+        try:
+            self.__save_favorites(type)
+        except Exception:
+            favorites.pop()
+            raise
+        return True
+
+    @synchronized
     def move_up_favorite(self, type, id):
         for index, favorite in enumerate(self.favorites[type]):
             if favorite['id'] == id:
@@ -101,6 +157,7 @@ class History:
                 return False
         return False
 
+    @synchronized
     def move_down_favorite(self, type, id):
         for index, favorite in enumerate(self.favorites[type]):
             if favorite['id'] == id:
@@ -111,11 +168,13 @@ class History:
                 return False
         return False
 
+    @synchronized
     def get_latest_history(self, type):
         if len(self.histories[type]) > 0:
-            return self.histories[type][-1]
+            return deepcopy(self.histories[type][-1])
         return None
 
+    @synchronized
     def set_history(self, type, id, tags, prompt, name):
         for history in self.histories[type]:
             if history['id'] == id:
@@ -128,6 +187,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def set_favorite(self, type, id, tags, prompt, name):
         for favorite in self.favorites[type]:
             if favorite['id'] == id:
@@ -138,6 +198,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def set_history_name(self, type, id, name):
         for history in self.histories[type]:
             if history['id'] == id:
@@ -150,6 +211,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def set_favorite_name(self, type, id, name):
         for favorite in self.favorites[type]:
             if favorite['id'] == id:
@@ -162,6 +224,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def dofavorite(self, type, id):
         if self.is_favorite(type, id):
             return False
@@ -172,6 +235,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def unfavorite(self, type, id):
         if not self.is_favorite(type, id):
             return False
@@ -182,6 +246,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def remove_history(self, type, id):
         for history in self.histories[type]:
             if history['id'] == id:
@@ -190,6 +255,7 @@ class History:
                 return True
         return False
 
+    @synchronized
     def remove_histories(self, type):
         self.histories[type] = []
         self.__save_histories(type)

@@ -8,12 +8,9 @@ packages = {
     "tqdm": "tqdm",
     "pathos": "pathos",
     "cryptography": "cryptography",
-    # The following packages are required for translation service. If you do not need translation service, you can remove them.
-    # 以下是翻译所需的包，如果不需要翻译服务，可以删除掉它们。
+    # OpenAI remains for the separate prompt-generation feature.
+    "requests": "requests",
     "openai": "openai",
-    "boto3": "boto3",
-    "aliyunsdkcore": "aliyun-python-sdk-core",
-    "aliyunsdkalimt": "aliyun-python-sdk-alimt",
 }
 
 
@@ -41,3 +38,4 @@ def install_package(name, package):
         print(f"Warning: Failed to install {package}, some preprocessors may not work.")
         result["message"] = get_lang("install_failed", {"0": package}) + "\n" + str(e)
     return result
+

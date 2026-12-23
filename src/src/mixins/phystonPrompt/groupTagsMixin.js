@@ -8,6 +8,7 @@ export default {
             subGroupTagsActive: '',
             groupTagsProcessed: [],
             extraNetworksRefreshing: false,
+            videoPreviewErrors: {},
         }
     },
     watch: {
@@ -39,6 +40,16 @@ export default {
             deep: true,
             immediate: true,
         },
+        showExtraNetworksTab(value) {
+            this.genGroup()
+            if (!value && this.groupTagsActive === 'extraNetworks') {
+                this.groupTagsActive = 'favorite'
+                this.subGroupTagsActive = 'favorite-' + this.favoriteKey
+                this.saveGroupActive()
+                this.$emit('hideExtraNetworks')
+            }
+            this._setGroupTagItemWidth()
+        },
         extraNetworks: {
             handler() {
                 this.genGroup()
@@ -50,12 +61,23 @@ export default {
     mounted() {
         this.gradioAPI.getData('groupTagsActive-' + this.name).then((data) => {
             if (data !== null && typeof data === 'object') {
-                this.groupTagsActive = data.groupTagsActive
-                this.subGroupTagsActive = data.subGroupTagsActive
+                if (!this.showExtraNetworksTab && data.groupTagsActive === 'extraNetworks') {
+                    this.groupTagsActive = 'favorite'
+                    this.subGroupTagsActive = 'favorite-' + this.favoriteKey
+                } else {
+                    this.groupTagsActive = data.groupTagsActive
+                    this.subGroupTagsActive = data.subGroupTagsActive
+                }
             }
         })
     },
     methods: {
+        isVideoPreview(url) {
+            return common.isVideoPreview(url)
+        },
+        onVideoPreviewError(url) {
+            this.videoPreviewErrors[url] = true
+        },
         genGroup() {
             let processed = []
             let favoriteGroup = {
@@ -81,7 +103,7 @@ export default {
             })
             processed.push(favoriteGroup)
 
-            if (!this.$appMode) {
+            if (!this.$appMode && this.showExtraNetworksTab) {
                 let extraNetworksGroup = {
                     name: 'Extra Networks',
                     tabKey: 'extraNetworks',
@@ -281,14 +303,8 @@ export default {
                 })
                 this.updateTags()
             } else {
-                let index = this._appendTag(eval(data.prompt), '', false, -1, 'text')
-                if (this.autoTranslateToLocal) {
-                    this.translates([index], true, false).finally(() => {
-                        this.updateTags()
-                    })
-                } else {
-                    this.updateTags()
-                }
+                this._appendTag(eval(data.prompt), '', false, -1, 'text')
+                this.updateTags()
             }
         },
         getGroupTagTooltip(local, en) {
@@ -311,7 +327,7 @@ export default {
                 }
             }
             if (color) {
-                style = {background: color}
+                style = {'--aio-tag-accent': color}
             }
             // 判断是否存在 tags 中
             for (let tag of this.tags) {
@@ -383,7 +399,7 @@ export default {
             if (!this.groupTagsColor[key]) return {}
             let color = this.groupTagsColor[key]
             if (common.isColorTransparent(color)) return {}
-            return {background: color}
+            return {'--aio-tag-accent': color}
         },
         onGroupExtraNetworkMouseEnter(e, name) {
             this.$emit('showExtraNetworks', e.target, name, this.onLoraPopupUseKeywords, true, 'groupTags')
@@ -394,6 +410,7 @@ export default {
             this.$emit('hideExtraNetworks')
         },
         onClickGroupExtraNetworkRefresh() {
+            this.videoPreviewErrors = {}
             this.$emit('refreshExtraNetworks')
             // this.extraNetworksRefreshing = true
             // this._loadExtraNetworks().finally(() => {

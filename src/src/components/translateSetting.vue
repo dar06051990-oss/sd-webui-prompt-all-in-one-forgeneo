@@ -173,7 +173,7 @@ export default {
         },
         supportApi() {
             if (!this.translateApis || this.translateApis.length <= 0) return []
-            let api = JSON.parse(JSON.stringify(this.translateApis))
+            let api = JSON.parse(JSON.stringify(this.translateApis)).map(group => ({...group, children: group.children.filter(item => !item.hidden)})).filter(group => group.children.length)
             api.forEach(group => {
                 // group.children = group.children.filter(item => item.support[this.languageCode])
                 group.children.forEach(item => {

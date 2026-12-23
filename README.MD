@@ -1,3 +1,16 @@
+## Forge Neo release v1.1.13 (2026-12-23)
+
+- Updated translation providers: Google (web) uses a persistent session and batched POST requests, with cooldowns on HTTP 403/429. Yandex (experimental), MyMemory, DeepL API Free (free key required) and local mBART50 remain available. Legacy paid providers are disabled.
+- Automatic translation is limited to newly entered keywords in the small input. Other prompts/tags are translated manually; attention weights and special syntax are preserved.
+- Simplified weight controls (0.1 step); Russian Positive/Negative labels.
+- One native **Settings → User Interface → Prompt All-in-One** section. Gear opens settings; palette opens an independent, live appearance panel with clearer labels and help.
+- Readable tag catalog, Forge theme-aware tag colors and wrapping of long tags and translations.
+- Optional Extra Networks section; MP4/WebM previews and explicit missing/failed preview states.
+- Generation-only history and quick save of current positive/negative prompts to favorites and Saved prompts without duplicates. Search, rename, copy and apply saved prompts.
+- Existing settings, history, favorites and import/export are preserved. User storage is not included in the update.
+
+Online translation services can rate-limit requests. Google/Yandex web interfaces are not official free APIs. Video support depends on the available preview and browser codecs.
+
 ## Forge Neo release v1.1.12 (2026-12-14)
 
 - Full import and history/favorites merge no longer create automatic backups. Use the existing Create ZIP button only when you want a backup. Matching data is replaced only in full import mode; merge still preserves current settings and removes duplicate incoming records.

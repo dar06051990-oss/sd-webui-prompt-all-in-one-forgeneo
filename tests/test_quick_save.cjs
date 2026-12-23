@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+const {groupOf,readFields,saveFields,install}=require('../javascript/prompt-aio-quick-save.js');
+const loc={origin:'http://127.0.0.1:7860',pathname:'/forge/'};
+const input={txt2img_prompt:'forest',txt2img_neg_prompt:'blur',img2img_prompt:'lake',img2img_neg_prompt:'noise'};
+const root={querySelector:s=>input[s.slice(1)]===undefined?null:{querySelector:()=>({value:input[s.slice(1)]})}};
+(async()=>{
+ assert.equal(groupOf({getAttribute:()=> 'img2img_prompt'}),'img2img');
+ assert.equal(groupOf({getAttribute:()=> 'img2img_neg_prompt'}),null);
+ assert.deepEqual(readFields(root,'img2img'),{type:'img2img',prompt:'lake',negative_prompt:'noise'});
+ assert.throws(()=>readFields(root,'invalid'));
+ const requests=[];
+ const fetcher=async(url,params)=>{requests.push([url,params]);return {ok:true,json:async()=>({success:true,count:2})}};
+ assert.equal(await saveFields(loc,fetcher,readFields(root,'txt2img')),'saved');
+ assert.equal(requests[0][0],loc.origin+'/forge/physton_prompt/save_prompt_favorite');
+ assert.deepEqual(JSON.parse(requests[0][1].body),{type:'txt2img',prompt:'forest',negative_prompt:'blur'});
+ assert.equal(await saveFields(loc,fetcher,{type:'txt2img',prompt:' ',negative_prompt:''}),'empty');
+ assert.equal(requests.length,1);
+ assert.equal(await saveFields(loc,async()=>({ok:true,json:async()=>({success:true,count:0})}),readFields(root,'img2img')),'same');
+ await assert.rejects(saveFields(loc,async()=>({ok:false,status:404}),readFields(root,'img2img')),/404/);
+ // Lightweight DOM fixture: insert one new icon, hide old ChatGPT, and do not duplicate on rescans.
+ const node=()=>({children:[],attributes:{},style:{setProperty(k,v){this[k]=v},getPropertyValue(k){return this[k]}},append(n){this.children.push(n)},replaceChildren(...n){this.children=n},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,v){this[k]=v}});
+ const doc={createElement:()=>node(),createElementNS:()=>node()};
+ const holder={children:[],querySelector(){return this.children.find(x=>x.className?.includes('paio-quick-save'))},insertBefore(n){this.children.push(n)}};
+ const old=node();old.parentElement=holder;old.ownerDocument=doc;old.closest=()=>({getAttribute:()=> 'txt2img_prompt'});
+ const dom={...root,querySelectorAll:()=>[{parentElement:old}]};
+ install(dom,loc,fetcher,'ru');install(dom,loc,fetcher,'ru');
+ assert.equal(holder.children.length,1);
+ assert.equal(old.style.display,'none');
+ assert.equal(holder.children[0].title,'Сохранить промпты в избранное');
+ console.log('PASS: toolbar replacement, idempotent mounting, prompt pair, route, duplicate, empty and error responses');
+})().catch(e=>{console.error(e);process.exitCode=1;});

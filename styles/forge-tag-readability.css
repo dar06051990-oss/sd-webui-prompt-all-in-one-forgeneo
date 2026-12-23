@@ -1,0 +1,158 @@
+/* Scoped to AIO tag lists; no changes to Forge's native UI or Extra Networks cards. */
+.physton-gradio-container .physton-prompt {
+    --aio-tag-text: var(--body-text-color, #e5e7eb);
+    --aio-tag-surface: var(--background-fill-secondary, #283242);
+    --aio-tag-border: var(--border-color-primary, #435064);
+    --aio-tag-hover: var(--button-secondary-background-fill-hover, #344155);
+    --aio-tag-muted: var(--body-text-color-subdued, #aab8ca);
+}
+.physton-gradio-container.light .physton-prompt {
+    --aio-tag-text: var(--body-text-color, #202938);
+    --aio-tag-surface: var(--background-fill-secondary, #edf1f6);
+    --aio-tag-border: var(--border-color-primary, #ccd4df);
+    --aio-tag-hover: var(--button-secondary-background-fill-hover, #dce4ef);
+    --aio-tag-muted: var(--body-text-color-subdued, #536274);
+}
+
+/* Keep model/embedding and missing-model indicators under their original styles. */
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag .prompt-tag-main .prompt-tag-edit
+.prompt-tag-value:not(.lora-tag,.lyco-tag,.embedding-tag,.lora-not-exists,.lyco-not-exists) {
+    background: var(--aio-active-tag-background, var(--aio-tag-surface));
+    background: var(--aio-active-tag-background, color-mix(in srgb, var(--aio-tag-surface) 80%, var(--aio-tag-accent, var(--aio-tag-surface))));
+    color: var(--aio-tag-text);
+    border-color: var(--aio-tag-border);
+    box-shadow: inset 2px 0 var(--aio-tag-accent, transparent);
+}
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag .prompt-tag-main .prompt-tag-edit
+.prompt-tag-value:not(.lora-tag,.lyco-tag,.embedding-tag,.lora-not-exists,.lyco-not-exists):hover {
+    background: var(--aio-active-tag-background, var(--aio-tag-hover));
+    background: var(--aio-active-tag-background, color-mix(in srgb, var(--aio-tag-surface) 68%, var(--aio-tag-accent, var(--aio-tag-text))));
+}
+/* MyStyle used a fixed text color on the character span, including on colored tags. */
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag .prompt-tag-main .prompt-tag-edit
+.prompt-tag-value:not(.lora-tag,.lyco-tag,.embedding-tag,.lora-not-exists,.lyco-not-exists) .character:not(.weight-character,.break-character) {
+    color: var(--aio-tag-text);
+}
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag .prompt-tag-main .prompt-tag-edit .btn-tag-delete {
+    background: var(--aio-active-tag-background, var(--aio-tag-surface));
+    border-color: var(--aio-tag-border);
+}
+
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag .prompt-local-language .local-language {
+    color: var(--aio-tag-muted);
+    color: color-mix(in srgb, var(--aio-tag-text) 76%, var(--aio-tag-surface));
+}
+.physton-gradio-container:is(.dark,.light) .physton-prompt .prompt-tags .prompt-tag .btn-tag-delete .icon-svg-close svg path {
+    fill: var(--aio-tag-muted);
+}
+
+/* Both languages use readable type; long words wrap instead of being clipped. */
+.physton-gradio-container .physton-prompt .group-tabs .group-body .group-main .sub-group-main .group-tags .tag-item {
+    min-width: min(132px, 100%);
+    max-width: min(220px, 100%);
+}
+.physton-gradio-container .physton-prompt .group-tabs .group-body .group-main .sub-group-main .group-tags .tag-item .tag-local {
+    padding: 5px 9px;
+    font-size: 14px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--aio-tag-text);
+    background: var(--aio-tag-surface);
+    background: color-mix(in srgb, var(--aio-tag-surface) 80%, var(--aio-tag-accent, var(--aio-tag-surface)));
+    box-shadow: inset 2px 0 var(--aio-tag-accent, transparent);
+}
+.physton-gradio-container .physton-prompt .group-tabs .group-body .group-main .sub-group-main .group-tags .tag-item .tag-en {
+    padding: 4px 9px;
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--aio-tag-text);
+    color: color-mix(in srgb, var(--aio-tag-text) 80%, var(--aio-tag-surface));
+    background: var(--aio-tag-surface);
+}
+
+/* Responsive prompt tags, independent of the selected theme.  A tag is allowed
+   to shrink inside the flex list; the text, not the delete button, wraps. */
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) {
+    box-sizing: border-box;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: calc(100% - 12px) !important;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main,
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit {
+    align-items: stretch;
+    height: auto !important;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .prompt-tag-value {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    max-width: 100%;
+    height: auto !important;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .prompt-tag-value .character {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.35;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .weight-character {
+    flex: 0 0 auto;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .break-character {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .btn-tag-delete {
+    box-sizing: border-box;
+    flex: 0 0 var(--pp-pt-dsb-ptl-pt-ptm-pte-btnTagDelete-width, 16px);
+    align-self: stretch;
+    width: var(--pp-pt-dsb-ptl-pt-ptm-pte-btnTagDelete-width, 16px);
+    min-width: var(--pp-pt-dsb-ptl-pt-ptm-pte-btnTagDelete-width, 16px);
+    height: auto !important;
+    min-height: 0;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-tag-main .prompt-tag-edit .input-tag-edit {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: calc(100% - var(--pp-pt-dsb-ptl-pt-ptm-pte-btnTagDelete-width, 16px));
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-local-language {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-local-language .translate-to-local {
+    flex: 0 0 auto;
+}
+.physton-gradio-container .physton-prompt .prompt-tags .prompt-tags-list .prompt-tag:not(.wrap-tag) .prompt-local-language .local-language {
+    min-width: 0;
+    max-width: 100%;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    line-height: 1.35;
+}

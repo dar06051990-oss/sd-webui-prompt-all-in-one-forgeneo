@@ -10,113 +10,20 @@
                 <div class="prompt-header-extend">
                     <div class="extend-content">
                         <div class="extend-btn-group">
-                            <div class="extend-btn-item" v-tooltip="'Language: ' + langName"
-                                 @click="$emit('click:selectLanguage', $event)">
-                                <icon-svg class="hover-scale-120" name="i18n"/>
+                            <div :class="['extend-btn-item', isLatestVersion ? '' : 'red-dot']"
+                                 v-tooltip="getLang('setting_desc')"
+                                 @click="openForgeSettings">
+                                <icon-svg class="hover-scale-120" name="setting"/>
                             </div>
-                            <div :class="['extend-btn-item', isLatestVersion ? '' : 'red-dot']">
-                                <icon-svg class="hover-scale-120" name="setting" v-tooltip="getLang('setting_desc')"/>
-                                <div class="setting-box" v-animate="'fadeIn'" @mouseenter="onSettingBoxMouseEnter">
-                                    <div v-if="translateApiItem.name && !isEnglish" class="extend-btn-item"
-                                         v-tooltip="getLang('translate_api') + ': ' + translateApiItem.name"
-                                         @click="$emit('click:translateApi', $event)">
-                                        <icon-svg class="hover-scale-120" name="api"/>
-                                    </div>
-                                    <div class="extend-btn-item"
-                                         v-tooltip="getLang('prompt_format')"
-                                         @click="$emit('click:promptFormat', $event)">
-                                        <icon-svg class="hover-scale-120" name="format"/>
-                                    </div>
-                                    <div class="extend-btn-item"
-                                         v-tooltip="getLang('keywords_blacklist')"
-                                         @click="$emit('click:blacklist', $event)">
-                                        <icon-svg class="hover-scale-120" name="blacklist"/>
-                                    </div>
-                                    <div class="extend-btn-item"
-                                         v-tooltip="getLang('hotkey_setting')"
-                                         @click="$emit('click:hotkey', $event)">
-                                        <icon-svg class="hover-scale-120" name="hotkey"/>
-                                    </div>
-                                    <div class="extend-btn-item"
-                                         v-tooltip="getLang('theme_extension')"
-                                         @click="$emit('click:selectTheme', $event)">
-                                        <icon-svg class="hover-scale-120" name="theme"/>
-                                    </div>
-                                    <div class="extend-btn-item"
-                                         v-tooltip="getLang(theme === 'dark' ? 'switch_to_light_theme': 'switch_to_dark_theme')"
-                                         @click="$emit('click:switchTheme', $event)">
-                                        <icon-svg class="hover-scale-120" :name="theme === 'dark' ? 'sun': 'moon'"/>
-                                    </div>
-                                    <div :class="['extend-btn-item', isLatestVersion ? '' : 'red-dot']"
-                                         v-tooltip="getLang('about_desc')"
-                                         @click="$emit('click:showAbout', $event)">
-                                        <icon-svg class="hover-scale-120" name="about"/>
-                                    </div>
-                                    <template v-if="!isEnglish">
-                                        <template v-if="canOneTranslate">
-                                            <div class="gradio-checkbox hover-scale-120">
-                                                <label v-tooltip="getLang('auto_translate')">
-                                                    <input type="checkbox" name="auto_translate"
-                                                           value="1"
-                                                           :checked="autoTranslate"
-                                                           @change="$emit('update:autoTranslate', $event.target.checked)">
-                                                    <icon-svg name="translate"/>
-                                                </label>
-                                            </div>
-                                        </template>
-                                        <template v-else>
-                                            <div class="gradio-checkbox hover-scale-120">
-                                                <label v-tooltip="getLang('auto_translate_to_local_language')">
-                                                    <input type="checkbox" name="auto_translate_to_local_language"
-                                                           value="1"
-                                                           :checked="autoTranslateToLocal"
-                                                           @change="$emit('update:autoTranslateToLocal', $event.target.checked)">
-                                                    <icon-svg name="translate"/>
-                                                </label>
-                                            </div>
-                                            <div class="gradio-checkbox hover-scale-120">
-                                                <label v-tooltip="getLang('auto_translate_to_english')">
-                                                    <input type="checkbox" name="auto_translate_to_english" value="1"
-                                                           :checked="autoTranslateToEnglish"
-                                                           @change="$emit('update:autoTranslateToEnglish', $event.target.checked)">
-                                                    <icon-svg name="english"/>
-                                                </label>
-                                            </div>
-                                        </template>
-                                    </template>
-                                    <!--<div class="gradio-checkbox hover-scale-120">
-                                        <label v-tooltip="getLang('is_remove_space')">
-                                            <input type="checkbox" name="auto_remove_space" value="1"
-                                                   :checked="autoRemoveSpace"
-                                                   @change="$emit('update:autoRemoveSpace', $event.target.checked)">
-                                            <icon-svg name="remove-space"/>
-                                        </label>
-                                    </div>-->
-                                    <div class="gradio-checkbox hover-scale-120">
-                                        <label v-tooltip="getLang('whether_to_enable_tooltip')">
-                                            <input type="checkbox" name="enable_tooltip" value="1"
-                                                   :checked="enableTooltip"
-                                                   @change="$emit('update:enableTooltip', $event.target.checked)">
-                                            <icon-svg name="tooltip"/>
-                                        </label>
-                                    </div>
-                                    <div class="gradio-checkbox">
-                                        <label v-tooltip="getLang('auto_input_prompt')">
-                                            <select v-model="autoInputPrompt" @change="onAutoInputPromptChange">
-                                                <option value="disabled">{{ getLang('auto_input_prompt') }}:
-                                                    {{ getLang('disabled') }}
-                                                </option>
-                                                <option value="last">{{ getLang('last_input_prompt') }}</option>
-                                                <optgroup v-for="(item) in getCurrentTypeFavorites()" :key="item.key"
-                                                          :label="getLang('favorite') + ' / ' + getLang(item.name)">
-                                                    <option v-for="(favorite) in item.list" :value="favorite.id">
-                                                        {{ favorite.name || favorite.prompt.substring(0, 40) }}
-                                                    </option>
-                                                </optgroup>
-                                            </select>
-                                        </label>
-                                    </div>
-                                </div>
+                            <div class="extend-btn-item" :title="languageCode === 'ru_RU' ? 'Оформление' : 'Appearance'"
+                                 @click="$emit('click:selectTheme', $event)">
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+                                     style="display:block;width:18px;height:18px;flex-shrink:0;color:#23b7df"
+                                     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3a9 9 0 0 0 0 18h1.7a1.8 1.8 0 0 0 1.5-2.8c-.4-.7.1-1.7 1-1.7H18A3.5 3.5 0 0 0 21.5 13C21.5 7.5 17 3 12 3Z"/>
+                                    <circle cx="7.5" cy="11" r=".8"/><circle cx="10.5" cy="7.5" r=".8"/>
+                                    <circle cx="15" cy="7.5" r=".8"/><circle cx="18" cy="11" r=".8"/>
+                                </svg>
                             </div>
                         </div>
                     </div>
@@ -355,22 +262,6 @@
                                                   :step="0.1"
                                                   size="small"
                                                   @update:model-value="onTagWeightNumChange(tag.id, $event)"></vue-number-input>
-                                <button type="button" name="weight-parentheses-inc" v-tooltip="getLang('increase_weight_add_parentheses')"
-                                        @click="onIncWeightClick(tag.id, +1)">
-                                    <icon-svg :name="useNovelAiWeightSymbol ? 'weight-braces-inc' : 'weight-parentheses-inc'"/>
-                                </button>
-                                <button type="button" name="weight-parentheses-dec" v-tooltip="getLang('increase_weight_subtract_parentheses')"
-                                        @click="onIncWeightClick(tag.id, -1)">
-                                    <icon-svg :name="useNovelAiWeightSymbol ? 'weight-braces-dec' : 'weight-parentheses-dec'"/>
-                                </button>
-                                <button type="button" name="weight-brackets-inc" v-tooltip="getLang('decrease_weight_add_brackets')"
-                                        @click="onDecWeightClick(tag.id, +1)">
-                                    <icon-svg name="weight-brackets-inc"/>
-                                </button>
-                                <button type="button" name="weight-brackets-dec" v-tooltip="getLang('decrease_weight_subtract_brackets')"
-                                        @click="onDecWeightClick(tag.id, -1)">
-                                    <icon-svg name="weight-brackets-dec"/>
-                                </button>
                                 <button type="button" name="wrap"
                                         v-tooltip="getLang('line_break_character')"
                                         @click="onWrapTagClick(tag.id)">
@@ -485,7 +376,18 @@
                                                  @mousemove="onGroupExtraNetworkMouseMove"
                                                  @mouseleave="onGroupExtraNetworkMouseLeave"
                                                  :style="getGroupTagExtraNetworkStyle(extraData)">
-                                                <img class="extra-network-preview" :src="extraData.preview || './file=html/card-no-preview.png'" />
+                                                <video v-if="!hidePanel && !hideGroupTags && isVideoPreview(extraData.preview) && !videoPreviewErrors[extraData.preview]"
+                                                       class="extra-network-preview" :src="extraData.preview"
+                                                       autoplay muted loop playsinline preload="metadata" loading="lazy"
+                                                       @error="onVideoPreviewError(extraData.preview)"></video>
+                                                <img v-else-if="!hidePanel && !hideGroupTags && extraData.preview && !isVideoPreview(extraData.preview) && !videoPreviewErrors[extraData.preview]"
+                                                     class="extra-network-preview" :src="extraData.preview"
+                                                     @error="onVideoPreviewError(extraData.preview)" />
+                                                <div v-else-if="!hidePanel && !hideGroupTags"
+                                                     class="extra-network-preview" style="display:flex;align-items:center;justify-content:center;text-align:center;padding:5px;font-size:11px;opacity:.65"
+                                                     :title="extraData.preview ? (languageCode === 'ru_RU' ? 'Не удалось загрузить превью' : 'Preview failed to load') : (languageCode === 'ru_RU' ? 'Forge не передал файл превью' : 'Forge returned no preview file')">
+                                                    {{ languageCode === 'ru_RU' ? (extraData.preview ? 'Ошибка превью' : 'Нет превью') : (extraData.preview ? 'Preview error' : 'No preview') }}
+                                                </div>
                                                 <div class="extra-network-name">{{ extraData.name }}</div>
                                                 <div class="extra-network-loading" v-if="extraData.loading">
                                                     <icon-svg name="loading"/>
@@ -722,6 +624,10 @@ export default {
             type: Array,
             default: () => [],
         },
+        showExtraNetworksTab: {
+            type: Boolean,
+            default: true,
+        },
         extraNetworksWidth: {
             type: Number,
             default: 100,
@@ -755,7 +661,7 @@ export default {
             default: () => ({}),
         }
     },
-    emits: ['update:languageCode', 'update:autoTranslate', 'update:autoTranslateToEnglish', 'update:autoTranslateToLocal', 'update:autoRemoveSpace', 'update:autoRemoveLastComma', 'update:autoKeepWeightZero', 'update:autoKeepWeightOne', 'update:hideDefaultInput', 'update:hidePanel', 'update:enableTooltip', 'update:translateApi', 'click:translateApi', 'click:promptFormat', 'click:blacklist', 'click:hotkey', 'click:selectTheme', 'click:switchTheme', 'click:showAbout', 'click:selectLanguage', 'click:showHistory', 'click:showFavorite', 'refreshFavorites', 'click:showChatgpt', 'update:hideGroupTags', 'update:groupTagsColor', 'update:blacklist', 'showExtraNetworks', 'hideExtraNetworks', 'refreshExtraNetworks', 'update:extraNetworksWidth', 'update:extraNetworksHeight', 'update:autoLoadWebuiPrompt'],
+    emits: ['update:languageCode', 'update:autoTranslate', 'update:autoTranslateToEnglish', 'update:autoTranslateToLocal', 'update:autoRemoveSpace', 'update:autoRemoveLastComma', 'update:autoKeepWeightZero', 'update:autoKeepWeightOne', 'update:hideDefaultInput', 'update:hidePanel', 'update:enableTooltip', 'update:translateApi', 'click:translateApi', 'click:promptFormat', 'click:blacklist', 'click:hotkey', 'click:selectTheme', 'click:switchTheme', 'click:showAbout', 'click:selectLanguage', 'click:showHistory', 'click:showFavorite', 'refreshFavorites', 'click:showChatgpt', 'update:hideGroupTags', 'update:groupTagsColor', 'update:blacklist', 'showExtraNetworks', 'hideExtraNetworks', 'refreshExtraNetworks', 'update:extraNetworksWidth', 'update:extraNetworksHeight', 'update:showExtraNetworksTab', 'update:autoLoadWebuiPrompt'],
     data() {
         return {
             prompt: '',
@@ -835,6 +741,10 @@ export default {
         })
     },
     methods: {
+        openForgeSettings() {
+            if (typeof window.promptAioOpenSettings === 'function') window.promptAioOpenSettings()
+        },
+
         init() {
             this.tags = []
             this.onTextareaChange()
@@ -910,16 +820,7 @@ export default {
                     if (!find && index !== -1) indexes.push(index)
                 }
             }
-            if (this.autoTranslateToLocal && event) {
-                // 启动了自动翻译到本地语言，并且用户手动触发的
-                let useNetwork = !(this.tagCompleteFile && this.onlyCsvOnAuto)
-                useNetwork = false // 浪费网络请求，先关闭网络翻译。
-                this.translates(indexes, true, useNetwork).finally(() => {
-                    this.updateTags()
-                })
-            } else {
-                this.updateTags()
-            }
+            this.updateTags()
         },
         _setTextareaFocus() {
             if (typeof get_uiCurrentTabContent !== 'function') return

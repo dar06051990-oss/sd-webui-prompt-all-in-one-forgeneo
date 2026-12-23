@@ -560,6 +560,7 @@
             "code": "en_US",
             "name": "English (US)",
             "lang": {
+                "show_extra_networks_tab": "Show Extra Networks tab",
                 "need_api_key": "API Key Required",
                 "dont_need_api_key": "API Key Not Required (Unstable)",
                 "prompt": "Prompt",
@@ -2560,10 +2561,11 @@
             "code": "ru_RU",
             "name": "Русский (Россия)",
             "lang": {
+                "show_extra_networks_tab": "Показывать раздел Extra Networks",
                 "need_api_key": "API-ключ необходим",
                 "dont_need_api_key": "API-ключ не требуется (нестабильно)",
-                "prompt": "Подсказка",
-                "negative_prompt": "Обратная подсказка",
+                "prompt": "Позитив",
+                "negative_prompt": "Негатив",
                 "txt2img": "Текст в картинку",
                 "img2img": "Картинка в картинку",
                 "please_enter_new_keyword": "Введите новое ключевое слово",

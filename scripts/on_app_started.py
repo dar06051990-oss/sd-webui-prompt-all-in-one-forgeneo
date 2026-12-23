@@ -13,11 +13,11 @@ from scripts.physton_prompt.get_i18n import get_i18n
 from scripts.physton_prompt.get_translate_apis import get_translate_apis, privacy_translate_api_config, unprotected_translate_api_config
 from scripts.physton_prompt.translate import translate
 from scripts.physton_prompt.history import History
+from scripts.physton_prompt import generation_history
 from scripts.physton_prompt.csv import get_csvs, get_csv
 from scripts.physton_prompt.styles import get_style_full_path, get_extension_css_list
 from scripts.physton_prompt.get_extra_networks import get_extra_networks
 from scripts.physton_prompt.packages import get_packages_state, install_package
-from scripts.physton_prompt.gen_openai import gen_openai
 from scripts.physton_prompt.get_lang import get_lang
 from scripts.physton_prompt.get_version import get_git_commit_version, get_git_remote_versions, get_latest_version
 from scripts.physton_prompt.mbart50 import initialize as mbart50_initialize, translate as mbart50_translate
@@ -59,6 +59,7 @@ except Exception as e:
 
 def on_app_started(_: gr.Blocks, app: FastAPI):
     hi = History()
+    generation_history.bind_history(hi)
 
     @app.get("/physton_prompt/get_version")
     async def _get_version():
@@ -206,8 +207,7 @@ def on_app_started(_: gr.Blocks, app: FastAPI):
             return {"success": False, "message": get_lang('is_required', {'0': 'tags'})}
         if 'prompt' not in data:
             return {"success": False, "message": get_lang('is_required', {'0': 'prompt'})}
-        hi.push_history(data['type'], data['tags'], data['prompt'], data.get('name', ''))
-        return {"success": True}
+        return {"success": generation_history.stage(data['type'], data['tags'], data['prompt'])}
 
     @app.post("/physton_prompt/push_favorite")
     async def _push_favorite(request: Request):
@@ -256,7 +256,7 @@ def on_app_started(_: gr.Blocks, app: FastAPI):
             return {"success": False, "message": get_lang('is_required', {'0': 'prompt'})}
         if 'name' not in data:
             return {"success": False, "message": get_lang('is_required', {'0': 'name'})}
-        return {"success": hi.set_history(data['type'], data['id'], data['tags'], data['prompt'], data['name'])}
+        return {"success": generation_history.stage(data['type'], data['tags'], data['prompt'])}
 
     @app.post("/physton_prompt/set_history_name")
     async def _set_history_name(request: Request):
@@ -370,17 +370,20 @@ def on_app_started(_: gr.Blocks, app: FastAPI):
     async def _get_extra_networks():
         return {"extra_networks": get_extra_networks()}
 
-    @app.post("/physton_prompt/gen_openai")
-    async def _gen_openai(request: Request):
+    @app.post("/physton_prompt/save_prompt_favorite")
+    async def _save_prompt_favorite(request: Request):
         data = await request.json()
-        if 'messages' not in data:
-            return {"success": False, "message": get_lang('is_required', {'0': 'messages'})}
-        if 'api_config' not in data:
-            return {"success": False, "message": get_lang('is_required', {'0': 'api_config'})}
+        if not isinstance(data, dict):
+            return {"success": False, "message": "Invalid request"}
         try:
-            return {"success": True, 'result': gen_openai(data['messages'], data['api_config'])}
-        except Exception as e:
-            return {"success": False, 'message': str(e)}
+            count = generation_history.save_manual(
+                data.get("type"), data.get("prompt"), data.get("negative_prompt")
+            )
+            return {"success": True, "count": count}
+        except (ValueError, RuntimeError) as exc:
+            return {"success": False, "message": str(exc)}
+        except Exception:
+            return {"success": False, "message": "Favorite write failed"}
 
     @app.post("/physton_prompt/mbart50_initialize")
     async def _mbart50_initialize(request: Request):

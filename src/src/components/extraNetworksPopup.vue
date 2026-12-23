@@ -7,7 +7,16 @@
          v-show="isShow"
          :style="style">
         <div class="popup-main">
-            <img class="info-preview" v-if="data.preview" :src="data.preview" :style="previewStyle" @load="onPreviewLoad"/>
+            <video v-if="isShow && isVideoPreview(data.preview) && !data.previewVideoError"
+                   class="info-preview" :src="data.preview" :style="[previewStyle, {maxWidth: '45vw', objectFit: 'contain'}]"
+                   autoplay muted loop playsinline preload="metadata" @loadedmetadata="onPreviewLoad"
+                   @error="data.previewVideoError = true"></video>
+            <img v-else-if="isShow && data.preview && !isVideoPreview(data.preview) && !data.previewVideoError"
+                 class="info-preview" :src="data.preview"
+                 :style="previewStyle" @load="onPreviewLoad" @error="data.previewVideoError = true"/>
+            <div v-else-if="isShow && data.previewVideoError" class="info-preview" style="padding:12px;opacity:.65">
+                {{ languageCode === 'ru_RU' ? 'Ошибка загрузки превью' : 'Preview failed to load' }}
+            </div>
             <div class="info-raws">
                 <div class="info-raw">
                     <div class="raw-name">{{ getLang('model_name') }}</div>
@@ -85,6 +94,9 @@ export default {
     mounted() {
     },
     methods: {
+        isVideoPreview(url) {
+            return common.isVideoPreview(url)
+        },
         show(e, name, useCallback, showCheckpoints = false, from = 'tags') {
             this.mouseIn = false
             this.eMouseIn = true
@@ -135,6 +147,7 @@ export default {
             this.data.description = data.civitai_info && data.civitai_info.description ? data.civitai_info.description : (data.description || '')
             this.data.description = this.data.description.replace(/<[^>]+>/g, '')
             this.data.trainedWords = data.civitai_info && data.civitai_info.trainedWords ? data.civitai_info.trainedWords : []
+            this.data.previewVideoError = false
             this.data.preview = data.preview || (data.civitai_info && data.civitai_info.images && data.civitai_info.images.length ? data.civitai_info.images[0] : '')
             this.data.modelId = data.civitai_info && data.civitai_info.modelId ? data.civitai_info.modelId : ''
             this.data.civitaiUrl = this.data.modelId ? this.getCivitaiUrl(this.data.modelId) : ''

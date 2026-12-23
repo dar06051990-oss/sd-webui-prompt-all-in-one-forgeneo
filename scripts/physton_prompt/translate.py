@@ -1,152 +1,130 @@
+"""Translation dispatch preserving the existing ForgeNeo API contract."""
 import json
+import re
 import hashlib
-import traceback
+from collections import OrderedDict
+from threading import RLock
+
 from scripts.physton_prompt.get_lang import get_lang
 from scripts.physton_prompt.get_translate_apis import get_translate_apis, unprotected_translate_api_config
-from scripts.physton_prompt.translator.alibaba_translator import AlibabaTranslator
-from scripts.physton_prompt.translator.amazon_translator import AmazonTranslator
-from scripts.physton_prompt.translator.baidu_translator import BaiduTranslator
-from scripts.physton_prompt.translator.deepl_translator import DeeplTranslator
-from scripts.physton_prompt.translator.google_tanslator import GoogleTranslator
-from scripts.physton_prompt.translator.microsoft_translator import MicrosoftTranslator
-from scripts.physton_prompt.translator.openai_translator import OpenaiTranslator
-from scripts.physton_prompt.translator.tencent_translator import TencentTranslator
-from scripts.physton_prompt.translator.translators_translator import TranslatorsTranslator
-from scripts.physton_prompt.translator.yandex_translator import YandexTranslator
-from scripts.physton_prompt.translator.youdao_translator import YoudaoTranslator
+from scripts.physton_prompt.translator.web_translators import GoogleWebTranslator, YandexWebTranslator
 from scripts.physton_prompt.translator.mymemory_translator import MyMemoryTranslator
-from scripts.physton_prompt.translator.niutrans_translator import NiutransTranslator
-from scripts.physton_prompt.translator.caiyun_translator import CaiyunTranslator
-from scripts.physton_prompt.translator.volcengine_translator import VolcengineTranslator
-from scripts.physton_prompt.translator.iflytekV1_translator import IflytekV1Translator
-from scripts.physton_prompt.translator.iflytekV2_translator import IflytekV2Translator
+from scripts.physton_prompt.translator.deepl_translator import DeeplTranslator
 from scripts.physton_prompt.translator.mbart50_translator import MBart50Translator
 
-caches = {}
+_PROVIDERS = {
+    'google_free': GoogleWebTranslator,
+    'yandex_free': YandexWebTranslator,
+    'myMemory_free': MyMemoryTranslator,
+    'deepl': DeeplTranslator,
+    'mbart50': MBart50Translator,
+}
+_CACHE_LIMIT = 8192
+caches = OrderedDict()
+_CACHE_LOCK = RLock()
+_MODEL_LOCK = RLock()
+
+# Network commands, wildcards, braces, escape sequences and CFG/attention
+# syntax stay local. The existing frontend still handles tag weights and
+# blacklisted trigger names; ordinary prose is intentionally not split at commas.
+_WEIGHT = re.compile(r':\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?=[)\]])')
+_PROTECTED = r'<[^<>\r\n]+>|__[^_\r\n]+(?:_[^_\r\n]+)*__|\{[^{}\r\n]*\}|\\.|:\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?=[)\]])|\b(?:BREAK|AND)\b'
+
+
+def _segments(text):
+    pattern = re.compile(_PROTECTED + r'|[()\[\]]' + (r'|[:|]' if _WEIGHT.search(text) else ''))
+    matches = list(pattern.finditer(text))
+    parts = []
+
+    def plain(s):
+        if not s:
+            return
+        # Preserve whitespace and separators at syntax boundaries.
+        trim = ' \t\r\n,;' if matches else ' \t\r\n'
+        left, right = len(s) - len(s.lstrip(trim)), len(s.rstrip(trim))
+        if right <= left or not any(c.isalpha() for c in s[left:right]):
+            parts.append((False, s))
+            return
+        parts.extend(((False, s[:left]), (True, s[left:right]), (False, s[right:])))
+
+    pos = 0
+    for match in matches:
+        plain(text[pos:match.start()])
+        parts.append((False, match.group()))
+        pos = match.end()
+    plain(text[pos:])
+    return parts
+
+
+def _cache_key(api, source, target, config, text):
+    return hashlib.sha256(json.dumps([api, source, target, config, text],
+                                      ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def translate(text, from_lang, to_lang, api, api_config=None):
-    if api_config is None:
-        api_config = {}
-    global caches
+    original = text
 
-    def _translate_result(success, message, translated_text):
-        return {
-            "success": success,
-            "message": message,
-            "text": text,
-            "translated_text": translated_text,
-            "from_lang": from_lang,
-            "to_lang": to_lang,
-            "api": api
-        }
-
-    def _cache_name(text):
-        cache_name = f'{api}.{from_lang}.{to_lang}.{text}.' + json.dumps(api_config)
-        cache_name = hashlib.md5(cache_name.encode('utf-8')).hexdigest()
-        return cache_name
-
-    apis = get_translate_apis()
-    find = False
-    for group in apis['apis']:
-        for item in group['children']:
-            if item['key'] == api:
-                find = item
-                break
-    if not find:
-        return _translate_result(False, get_lang('translate_api_not_found'), '')
+    def result(success, message, translated_text):
+        return {"success": success, "message": message, "text": original,
+                "translated_text": translated_text, "from_lang": from_lang,
+                "to_lang": to_lang, "api": api}
 
     try:
-        texts = []
-        if isinstance(text, list):
-            if len(text) < 1:
-                return _translate_result(False, get_lang('translate_text_is_empty'), '')
-            for item in text:
-                texts.append(None)
-            for index in range(len(text)):
-                item = text[index]
-                item = item.strip()
-                if item == '':
-                    texts[index] = ''
+        if not isinstance(api, str) or api not in _PROVIDERS:
+            return result(False, get_lang('translate_api_not_found'), '')
+        config = unprotected_translate_api_config('translate_api.' + api, api_config or {})
+        if not isinstance(config, dict):
+            raise ValueError("Invalid translation configuration")
+        translator = _PROVIDERS[api]()
+        translator.set_from_lang(from_lang).set_to_lang(to_lang).set_api_config(config)
+        is_list = isinstance(text, list)
+        values = text if is_list else [text]
+        if not values or any(not isinstance(value, str) for value in values) or (not is_list and not text.strip()):
+            return result(False, get_lang('translate_text_is_empty'), '')
+        if translator.from_lang == translator.to_lang:
+            return result(True, '', original)
+
+        plans = [_segments(value) for value in values]
+        translated = {}
+        pending = []
+        seen = set()
+        for parts in plans:
+            for needs_translation, segment in parts:
+                if not needs_translation or segment in seen:
                     continue
-                cache_name = _cache_name(item)
-                if cache_name in caches:
-                    texts[index] = caches[cache_name]
-                else:
-                    texts[index] = None
-        else:
-            text = text.strip()
-            if text == '':
-                return _translate_result(False, get_lang('translate_text_is_empty'), '')
-            cache_name = _cache_name(text)
-            if cache_name in caches:
-                return _translate_result(True, '', caches[cache_name])
+                seen.add(segment)
+                key = _cache_key(api, from_lang, to_lang, config, segment)
+                with _CACHE_LOCK:
+                    if key in caches:
+                        translated[segment] = caches[key]
+                        caches.move_to_end(key)
+                        continue
+                pending.append(segment)
 
-        if api == 'google':
-            translator = GoogleTranslator()
-        elif api == 'microsoft':
-            translator = MicrosoftTranslator()
-        elif api == 'openai':
-            translator = OpenaiTranslator()
-        elif api == 'amazon':
-            translator = AmazonTranslator()
-        elif api == 'deepl':
-            translator = DeeplTranslator()
-        elif api == 'baidu':
-            translator = BaiduTranslator()
-        elif api == 'alibaba':
-            translator = AlibabaTranslator()
-        elif api == 'yandex':
-            translator = YandexTranslator()
-        elif api == 'youdao':
-            translator = YoudaoTranslator()
-        elif api == 'tencent':
-            translator = TencentTranslator()
-        elif api == 'myMemory_free' or api == 'myMemory':
-            translator = MyMemoryTranslator()
-        elif api == 'niutrans':
-            translator = NiutransTranslator()
-        elif api == 'caiyun':
-            translator = CaiyunTranslator()
-        elif api == 'volcengine':
-            translator = VolcengineTranslator()
-        elif api == 'iflytekV1':
-            translator = IflytekV1Translator()
-        elif api == 'iflytekV2':
-            translator = IflytekV2Translator()
-        elif api == 'mbart50':
-            translator = MBart50Translator()
-        elif 'type' in find and find['type'] == 'translators':
-            translator = TranslatorsTranslator(api)
-            translator.set_translator(find['translator'])
-        else:
-            return _translate_result(False, get_lang('translate_api_not_support'), '')
+        if pending:
+            if api == 'mbart50':
+                # Tokenizer source-language state is mutable.
+                with _MODEL_LOCK:
+                    outputs = translator.translate_batch(pending)
+            else:
+                outputs = translator.translate_batch(pending)
+            # Never cache partial, empty or non-string translations.
+            if (not isinstance(outputs, (list, tuple)) or len(outputs) != len(pending)
+                    or any(not isinstance(item, str) or not item.strip() for item in outputs)):
+                raise RuntimeError("Incomplete or empty translation response")
+            for segment, output in zip(pending, outputs):
+                output = output.strip()
+                translated[segment] = output
+                key = _cache_key(api, from_lang, to_lang, config, segment)
+                with _CACHE_LOCK:
+                    caches[key] = output
+                    caches.move_to_end(key)
+                    while len(caches) > _CACHE_LIMIT:
+                        caches.popitem(last=False)
 
-        translator.set_from_lang(from_lang)
-        translator.set_to_lang(to_lang)
-        translator.set_api_config(unprotected_translate_api_config('translate_api.' + api, api_config))
-
-        if isinstance(text, list):
-            translate_texts = []
-            translate_indexes = []
-            for index in range(len(texts)):
-                item = texts[index]
-                if item is None:
-                    translate_indexes.append(index)
-                    translate_texts.append(text[index])
-            if len(translate_texts) < 1:
-                return _translate_result(True, '', texts)
-            result = translator.translate_batch(translate_texts)
-            for index in range(len(result)):
-                item = result[index]
-                texts[translate_indexes[index]] = item
-                caches[_cache_name(translate_texts[index])] = item
-            return _translate_result(True, '', texts)
-        else:
-            translated_text = translator.translate(text).strip()
-            caches[_cache_name(text)] = translated_text
-            return _translate_result(True, '', translated_text)
-    except Exception as e:
-        print("[sd-webui-prompt-all-in-one] Translation failed:")
-        traceback.print_exc()
-        return _translate_result(False, str(e), '')
+        output = [''.join(translated[s] if needed else s for needed, s in parts) for parts in plans]
+        return result(True, '', output if is_list else output[0])
+    except Exception as exc:
+        # Don't print URLs containing prompt text or authorization credentials.
+        print(f"[sd-webui-prompt-all-in-one] Translation failed ({type(exc).__name__})")
+        return result(False, str(exc), '')

@@ -44,6 +44,7 @@
                             @click:select-theme="onSelectThemeClick"
                             @click:show-chatgpt="onShowChatgpt(item.id, $event)"
                             :extra-networks="extraNetworks"
+                            v-model:show-extra-networks-tab="showExtraNetworksTab"
                             :loras="loras"
                             :lycos="lycos"
                             :embeddings="embeddings"
@@ -119,7 +120,7 @@
                   v-model:only-csv-on-auto="onlyCsvOnAuto"
                   @use="onUseFavorite"></favorite>
         <extension-css ref="extensionCss" v-model:language-code="languageCode"
-                       :translate-apis="translateApis" :languages="languages"/>
+                       :theme="theme" :translate-apis="translateApis" :languages="languages"/>
         <packages-state ref="packagesState" v-model:language-code="languageCode"
                         :translate-apis="translateApis" :languages="languages"
                         @click:select-language="onSelectLanguageClick"
@@ -348,6 +349,7 @@ export default {
                 toEn: new Map(),
                 toLocal: new Map()
             },
+            showExtraNetworksTab: true,
             extraNetworksWidth: 100,
             extraNetworksHeight: 120,
 
@@ -591,6 +593,12 @@ export default {
             }).catch(err => {
             })
         },
+        showExtraNetworksTab(value) {
+            if (!this.startWatchSave) return
+            this.gradioAPI.setData('showExtraNetworksTab', value).catch(err => {
+                console.error('Unable to save Extra Networks visibility', err)
+            })
+        },
         extraNetworksWidth() {
             if (!this.startWatchSave) return
             if (this.extraNetworksWidthTimer) clearTimeout(this.extraNetworksWidthTimer)
@@ -613,11 +621,13 @@ export default {
         },
     },
     mounted() {
+        window.promptAioNativeApp = this
         common.loadCSS('toastr.min.css', 'physton-prompt-toastr', true, true, false)
         common.loadCSS('tippy.css', 'physton-prompt-tippy', true, true, false)
         common.loadCSS('vue3-colorpicker.css', 'physton-prompt-vue3-colorpicker', true, true, false)
         common.loadCSS('animate.min.css', 'physton-prompt-animate', true, true, false)
         common.loadCSS('main.min.css', 'physton-prompt-main', true)
+        common.loadCSS('forge-tag-readability.css', 'physton-prompt-tag-readability', true)
 
         const urlParams = new URLSearchParams(window.location.search);
         let theme = urlParams.get("__theme")
@@ -676,7 +686,7 @@ export default {
         },
         init() {
             this.loadExtraNetworks()
-            let dataListsKeys = ['languageCode', 'autoTranslate', 'autoTranslateToEnglish', 'autoTranslateToLocal', 'autoRemoveSpace', 'autoRemoveLastComma', 'autoKeepWeightZero', 'autoKeepWeightOne', 'autoBreakBeforeWrap', 'autoBreakAfterWrap', 'autoRemoveLoraBeforeComma', 'autoRemoveLoraAfterComma', 'useNovelAiWeightSymbol', 'autoRemoveBeforeLineComma', /*'hideDefaultInput', */'translateApi', 'enableTooltip', 'tagCompleteFile', 'onlyCsvOnAuto', 'extensionSelect.minimalist', 'groupTagsColor', 'groupTagsTranslate', 'blacklist', 'cancelBlacklistConfirm', 'hotkey', 'extraNetworksWidth', 'extraNetworksHeight']
+            let dataListsKeys = ['languageCode', 'autoRemoveSpace', 'autoRemoveLastComma', 'autoKeepWeightZero', 'autoKeepWeightOne', 'autoBreakBeforeWrap', 'autoBreakAfterWrap', 'autoRemoveLoraBeforeComma', 'autoRemoveLoraAfterComma', 'useNovelAiWeightSymbol', 'autoRemoveBeforeLineComma', /*'hideDefaultInput', */'translateApi', 'enableTooltip', 'tagCompleteFile', 'onlyCsvOnAuto', 'extensionSelect.minimalist', 'groupTagsColor', 'groupTagsTranslate', 'blacklist', 'cancelBlacklistConfirm', 'hotkey', 'extraNetworksWidth', 'extraNetworksHeight', 'showExtraNetworksTab']
             this.prompts.forEach(item => {
                 dataListsKeys.push(item.hideDefaultInputKey)
                 dataListsKeys.push(item.autoLoadWebuiPromptKey)
@@ -712,29 +722,10 @@ export default {
                     }
                 }
                 this.canOneTranslate = common.canOneTranslate(this.languageCode)
-                if (data.autoTranslateToEnglish !== null) {
-                    this.autoTranslateToEnglish = data.autoTranslateToEnglish
-                }
-                if (data.autoTranslateToLocal !== null) {
-                    this.autoTranslateToLocal = data.autoTranslateToLocal
-                }
-                if (data.autoTranslate !== null) {
-                    if (this.canOneTranslate) {
-                        this.autoTranslate = data.autoTranslate
-                        this.autoTranslateToEnglish = this.autoTranslate
-                        this.autoTranslateToLocal = this.autoTranslate
-                    } else {
-                        this.autoTranslate = false
-                    }
-                } else {
-                    if (this.canOneTranslate) {
-                        this.autoTranslate = this.autoTranslateToEnglish || this.autoTranslateToLocal
-                        this.autoTranslateToEnglish = true
-                        this.autoTranslateToLocal = true
-                    } else {
-                        this.autoTranslate = false
-                    }
-                }
+                // Global auto-translation is disabled; only new typed keywords are translated.
+                this.autoTranslate = false
+                this.autoTranslateToEnglish = false
+                this.autoTranslateToLocal = false
                 if (data.autoRemoveSpace !== null) {
                     this.autoRemoveSpace = data.autoRemoveSpace
                 }
@@ -828,6 +819,10 @@ export default {
 
                 if (data.hotkey !== null) {
                     this.hotkey = data.hotkey
+                }
+
+                if (typeof data.showExtraNetworksTab === 'boolean') {
+                    this.showExtraNetworksTab = data.showExtraNetworksTab
                 }
 
                 if (data.extraNetworksWidth !== null) {
